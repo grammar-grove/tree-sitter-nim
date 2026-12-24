@@ -158,6 +158,8 @@
 (caseStmt (keyw) @conditional)
 (ofBranch (keyw) @conditional)
 (inlineIfStmt (keyw) @conditional)
+(ifExpr (keyw) @conditional)
+(whenExpr (keyw) @conditional)
 (inlineWhenStmt (keyw) @conditional)
 (objectCase (keyw) @conditional (symbol) @variable)
 (objectBranch (keyw) @conditional)
@@ -257,6 +259,7 @@
 
 (conceptParam (symbol) @variable)
 (forStmt (symbol) @variable)
+(forTuple (symbol) @variable)
 (declaration (variable (keyw) @keyword (declColonEquals (symbol) @variable)))
 ; various variable names
 

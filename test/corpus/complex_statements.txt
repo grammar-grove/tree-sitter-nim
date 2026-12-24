@@ -1543,3 +1543,62 @@ if a:
               (primary
                 (symbol
                   (ident))))))))))
+
+==================
+for loops unpacking tuples
+==================
+
+for _, (a, b) in c:
+  d
+for (k, v) in pairs(t): e
+
+---
+
+(module
+  (stmt
+    (forStmt
+      (keyw)
+      (symbol
+        (ident))
+      (forTuple
+        (symbol
+          (ident))
+        (symbol
+          (ident)))
+      (keyw)
+      (expr
+        (primary
+          (symbol
+            (ident))))
+      (block
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident))))))))
+  (stmt
+    (forStmt
+      (keyw)
+      (forTuple
+        (symbol
+          (ident))
+        (symbol
+          (ident)))
+      (keyw)
+      (expr
+        (primary
+          (symbol
+            (ident))
+          (primarySuffix
+            (functionCall
+              (symbolEqExprList
+                (symbolEqExpr
+                  (expr
+                    (primary
+                      (symbol
+                        (ident))))))))))
+      (block
+        (exprStmt
+          (primary
+            (symbol
+              (ident))))))))

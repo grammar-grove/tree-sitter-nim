@@ -2533,6 +2533,300 @@ type c = object
                           (symbol
                             (ident)))))))))))))))
 
+==================
+tuple types
+==================
 
+proc f(): (int, string) = g
+type A = (int, B)
 
+---
 
+(module
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (paramList)
+      (paramListColon
+        (typeDesc
+          (primaryTypeDesc
+            (tupleTypeDesc
+              (typeDesc
+                (primaryTypeDesc
+                  (symbol
+                    (ident))))
+              (typeDesc
+                (primaryTypeDesc
+                  (symbol
+                    (ident))))))))
+      (block
+        (exprStmt
+          (primary
+            (symbol
+              (ident)))))))
+  (stmt
+    (declaration
+      (typeDef
+        (keyw)
+        (symbol
+          (ident))
+        (primaryTypeDef
+          (tupleTypeDesc
+            (typeDesc
+              (primaryTypeDesc
+                (symbol
+                  (ident))))
+            (typeDesc
+              (primaryTypeDesc
+                (symbol
+                  (ident))))))))))
+
+==================
+proc types without a body
+==================
+
+var a*: proc(n: P; s: string) {.nimcall.}
+proc f(cb: proc() {.noconv.}) = discard
+let b = cast[proc() {.cdecl.}](p)
+
+---
+
+(module
+  (stmt
+    (declaration
+      (variable
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (opr)
+          (typeDesc
+            (primaryTypeDesc
+              (routineExprTypeDesc
+                (keyw)
+                (paramList
+                  (paramColonEquals
+                    (symbol
+                      (ident))
+                    (typeDesc
+                      (primaryTypeDesc
+                        (symbol
+                          (ident)))))
+                  (paramColonEquals
+                    (symbol
+                      (ident))
+                    (typeDesc
+                      (primaryTypeDesc
+                        (symbol
+                          (ident))))))
+                (pragma
+                  (pragmaExprColonEqExpr
+                    (expr
+                      (primary
+                        (symbol
+                          (ident)))))))))))))
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (paramList
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (routineExprTypeDesc
+                (keyw)
+                (paramList)
+                (pragma
+                  (pragmaExprColonEqExpr
+                    (expr
+                      (primary
+                        (symbol
+                          (ident)))))))))))
+      (block
+        (discardStmt
+          (keyw)))))
+  (stmt
+    (declaration
+      (variable
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (expr
+            (primary
+              (castExpr
+                (keyw)
+                (typeDesc
+                  (primaryTypeDesc
+                    (routineExprTypeDesc
+                      (keyw)
+                      (paramList)
+                      (pragma
+                        (pragmaExprColonEqExpr
+                          (expr
+                            (primary
+                              (symbol
+                                (ident)))))))))
+                (expr
+                  (primary
+                    (symbol
+                      (ident))))))))))))
+
+==================
+type modifiers in front of types
+==================
+
+proc f(a: sink T, b: static[F], c: lent U): owned R = g
+proc h[T: ptr](x: type[T]) = g
+
+---
+
+(module
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (paramList
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (keyw)
+              (symbol
+                (ident)))))
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (keyw)
+              (primarySuffix
+                (indexSuffix
+                  (exprColonEqExprList
+                    (exprColonEqExpr
+                      (expr
+                        (primary
+                          (symbol
+                            (ident)))))))))))
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (keyw)
+              (symbol
+                (ident))))))
+      (paramListColon
+        (typeDesc
+          (primaryTypeDesc
+            (keyw)
+            (symbol
+              (ident)))))
+      (block
+        (exprStmt
+          (primary
+            (symbol
+              (ident)))))))
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (genericParamList
+        (genericParam
+          (symbol
+            (ident))
+          (keyw)))
+      (paramList
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (keyw)
+              (primarySuffix
+                (indexSuffix
+                  (exprColonEqExprList
+                    (exprColonEqExpr
+                      (expr
+                        (primary
+                          (symbol
+                            (ident))))))))))))
+      (block
+        (exprStmt
+          (primary
+            (symbol
+              (ident))))))))
+
+==================
+semicolons behind declarations and tuple arguments
+==================
+
+let y = a + b;
+var s: seq[tuple[a: A; b: B]]
+
+---
+
+(module
+  (stmt
+    (declaration
+      (variable
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (expr
+            (primary
+              (symbol
+                (ident)))
+            (operator)
+            (primary
+              (symbol
+                (ident))))))))
+  (stmt
+    (declaration
+      (variable
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (symbol
+                (ident))
+              (primarySuffix
+                (indexSuffix
+                  (exprColonEqExprList
+                    (exprColonEqExpr
+                      (expr
+                        (primary
+                          (symbol
+                            (ident))
+                          (primarySuffix
+                            (indexSuffix
+                              (exprColonEqExprList
+                                (exprColonEqExpr
+                                  (expr
+                                    (primary
+                                      (symbol
+                                        (ident))))
+                                  (expr
+                                    (primary
+                                      (symbol
+                                        (ident)))))
+                                (exprColonEqExpr
+                                  (expr
+                                    (primary
+                                      (symbol
+                                        (ident))))
+                                  (expr
+                                    (primary
+                                      (symbol
+                                        (ident)))))))))))))))))))))

@@ -58,6 +58,27 @@ static bool scan_content(TSLexer *lexer, bool interpolated) {
     return emit(lexer, MULTI_STRING_CONTENT);
 }
 
+// Looks past a block comment whose opening `#[` or `##[` was just read; block comments nest. ~keep
+static void skip_block_comment(TSLexer *lexer, bool doc) {
+    unsigned depth = 1;
+    int32_t previous = 0;
+    while (depth > 0 && !lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        skip(lexer);
+        if (previous == ']' && c == '#' && (!doc || lexer->lookahead == '#')) {
+            if (doc) {
+                skip(lexer);
+            }
+            depth--;
+            c = 0;
+        } else if (previous == '#' && c == '[') {
+            depth++;
+            c = 0;
+        }
+        previous = c;
+    }
+}
+
 bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     Scanner *scanner = (Scanner *)payload;
 
@@ -106,11 +127,21 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
             if (first_comment_indent_length == -1) {
                 first_comment_indent_length = (int32_t)indent_length;
             }
-            while (lexer->lookahead && lexer->lookahead != '\n') {
+            skip(lexer);
+            bool doc = lexer->lookahead == '#';
+            if (doc) {
                 skip(lexer);
             }
-            skip(lexer);
-            indent_length = 0;
+            if (lexer->lookahead == '[') {
+                skip(lexer);
+                skip_block_comment(lexer, doc);
+            } else {
+                while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+                    skip(lexer);
+                }
+                skip(lexer);
+                indent_length = 0;
+            }
         } else if (lexer->lookahead == '\\') {
             skip(lexer);
             if (lexer->lookahead == '\r') {

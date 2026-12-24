@@ -134,3 +134,64 @@ discard "]##"
         (primary
           (literal
             (str_lit)))))))
+
+==================
+nested block comments
+==================
+
+#[ a #[ b ]# c ]#
+##[ d ##[ e ]## # f ]##
+discard
+
+---
+
+(module
+  (multilineComment
+    (multilineComment))
+  (multilineDocComment
+    (multilineDocComment))
+  (stmt
+    (discardStmt
+      (keyw))))
+
+==================
+block comment between lines of a block
+==================
+
+proc p() =
+  a
+#[
+  ## note
+]#
+  b
+  #[ c ]#
+  d #[ e ]#
+
+---
+
+(module
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (paramList)
+      (block
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident)))))
+        (multilineComment)
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident)))))
+        (multilineComment)
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident))))))))
+  (multilineComment))

@@ -11,6 +11,19 @@ Copied from [aMOPel/tree-sitter-nim](https://github.com/aMOPel/tree-sitter-nim) 
 Upstream changes are merged in by hand; the [polyrepo](https://github.com/grammar-grove/polyrepo) records the last synced
 commit.
 
+## Known limitations
+
+This grammar covers common Nim, not all of it: of the 501 modules in the Nim compiler and standard library, 60 (at the
+time of 0.2.0) still have at least one parse error. Nim's command syntax and expression-oriented blocks are large enough
+that closing the rest means restructuring the expression rules. Known causes:
+
+- `case`, `try`, `for` and `block` used as values, and `if` or `when` used as a value with indented branches.
+- A `proc` expression whose body is on the same line, inside parentheses: `map(s, proc(x: int): int = x)`.
+- A command whose first argument is parenthesized and followed by more: `f (a), b`.
+- Keywords that stand alone as type classes: `T is ref`, `int | ptr`.
+- Generator expressions in call arguments: `collect(for a in b: a)`.
+- The `->` and `=>` sugar behind a pragma, and a few other combinations of pragmas with expression syntax.
+
 ## Use
 
 This grammar is consumed by [tree-sitter-language-pack](https://github.com/xberg-io/tree-sitter-language-pack), which

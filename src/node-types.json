@@ -226,6 +226,10 @@
           "named": true
         },
         {
+          "type": "exprColonExpr",
+          "named": true
+        },
+        {
           "type": "keyw",
           "named": true
         },
@@ -679,6 +683,10 @@
           "named": true
         },
         {
+          "type": "expr",
+          "named": true
+        },
+        {
           "type": "exprStmt",
           "named": true
         },
@@ -795,6 +803,10 @@
       "required": true,
       "types": [
         {
+          "type": "ifExpr",
+          "named": true
+        },
+        {
           "type": "operator",
           "named": true
         },
@@ -804,6 +816,10 @@
         },
         {
           "type": "primary",
+          "named": true
+        },
+        {
+          "type": "whenExpr",
           "named": true
         }
       ]
@@ -937,9 +953,36 @@
           "named": true
         },
         {
+          "type": "forTuple",
+          "named": true
+        },
+        {
           "type": "keyw",
           "named": true
         },
+        {
+          "type": "opr",
+          "named": true
+        },
+        {
+          "type": "pragma",
+          "named": true
+        },
+        {
+          "type": "symbol",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "forTuple",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
         {
           "type": "opr",
           "named": true
@@ -1059,6 +1102,10 @@
           "named": true
         },
         {
+          "type": "keyw",
+          "named": true
+        },
+        {
           "type": "symbol",
           "named": true
         }
@@ -1094,6 +1141,33 @@
         },
         {
           "type": "typeDesc",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "ifExpr",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "elifStmt",
+          "named": true
+        },
+        {
+          "type": "elseStmt",
+          "named": true
+        },
+        {
+          "type": "expr",
+          "named": true
+        },
+        {
+          "type": "keyw",
           "named": true
         }
       ]
@@ -1580,13 +1654,33 @@
     "type": "multilineComment",
     "named": true,
     "extra": true,
-    "fields": {}
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "multilineComment",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "multilineDocComment",
     "named": true,
     "extra": true,
-    "fields": {}
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "multilineDocComment",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "nil_lit",
@@ -1864,6 +1958,29 @@
     "fields": {}
   },
   {
+    "type": "par",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expr",
+          "named": true
+        },
+        {
+          "type": "exprStmt",
+          "named": true
+        },
+        {
+          "type": "variable",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "paramColonEquals",
     "named": true,
     "fields": {},
@@ -2066,6 +2183,18 @@
         {
           "type": "keyw",
           "named": true
+        },
+        {
+          "type": "paramList",
+          "named": true
+        },
+        {
+          "type": "paramListArrow",
+          "named": true
+        },
+        {
+          "type": "pragma",
+          "named": true
         }
       ]
     }
@@ -2262,6 +2391,10 @@
           "named": true
         },
         {
+          "type": "par",
+          "named": true
+        },
+        {
           "type": "primaryPrefix",
           "named": true
         },
@@ -2389,6 +2522,10 @@
         {
           "type": "tupleDecl",
           "named": true
+        },
+        {
+          "type": "tupleTypeDesc",
+          "named": true
         }
       ]
     }
@@ -2401,6 +2538,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "keyw",
+          "named": true
+        },
         {
           "type": "primaryPrefix",
           "named": true
@@ -2419,6 +2560,10 @@
         },
         {
           "type": "tupleDesc",
+          "named": true
+        },
+        {
+          "type": "tupleTypeDesc",
           "named": true
         }
       ]
@@ -3096,6 +3241,21 @@
     }
   },
   {
+    "type": "tupleTypeDesc",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "typeDesc",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "typeDef",
     "named": true,
     "fields": {},
@@ -3232,6 +3392,33 @@
     }
   },
   {
+    "type": "whenExpr",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "elifStmt",
+          "named": true
+        },
+        {
+          "type": "elseStmt",
+          "named": true
+        },
+        {
+          "type": "expr",
+          "named": true
+        },
+        {
+          "type": "keyw",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "whenStmt",
     "named": true,
     "fields": {},
@@ -3317,7 +3504,15 @@
     "named": false
   },
   {
+    "type": "\"\"",
+    "named": false
+  },
+  {
     "type": "\"\"\"",
+    "named": false
+  },
+  {
+    "type": "#",
     "named": false
   },
   {
@@ -3414,6 +3609,10 @@
   },
   {
     "type": ">=",
+    "named": false
+  },
+  {
+    "type": "?",
     "named": false
   },
   {

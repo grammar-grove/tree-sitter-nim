@@ -1206,3 +1206,343 @@ discard a(a=9, b, c)
                       (symbol
                         (ident)))))))))))))
 
+==================
+parenthesized expressions
+==================
+
+x = (y + z) * w
+if a or (b and c):
+  d
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (par
+            (expr
+              (primary
+                (symbol
+                  (ident)))
+              (operator)
+              (primary
+                (symbol
+                  (ident))))))
+        (operator)
+        (primary
+          (symbol
+            (ident))))))
+  (stmt
+    (ifStmt
+      (keyw)
+      (expr
+        (primary
+          (symbol
+            (ident)))
+        (operator
+          (keyw))
+        (primary
+          (par
+            (expr
+              (primary
+                (symbol
+                  (ident)))
+              (operator
+                (keyw))
+              (primary
+                (symbol
+                  (ident)))))))
+      (block
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident)))))))))
+
+==================
+parenthesized statement list
+==================
+
+while (e = f(); e == g):
+  d
+if (let v = f(); v > 0):
+  d
+
+---
+
+(module
+  (stmt
+    (whileStmt
+      (keyw)
+      (expr
+        (primary
+          (par
+            (exprStmt
+              (expr
+                (primary
+                  (symbol
+                    (ident))))
+              (expr
+                (primary
+                  (symbol
+                    (ident))
+                  (primarySuffix
+                    (functionCall)))))
+            (expr
+              (primary
+                (symbol
+                  (ident)))
+              (operator)
+              (primary
+                (symbol
+                  (ident)))))))
+      (block
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident))))))))
+  (stmt
+    (ifStmt
+      (keyw)
+      (expr
+        (primary
+          (par
+            (variable
+              (keyw)
+              (declColonEquals
+                (symbol
+                  (ident))
+                (expr
+                  (primary
+                    (symbol
+                      (ident))
+                    (primarySuffix
+                      (functionCall))))))
+            (expr
+              (primary
+                (symbol
+                  (ident)))
+              (operator)
+              (primary
+                (literal
+                  (int_lit)))))))
+      (block
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident)))))))))
+
+==================
+command arguments are whole expressions
+==================
+
+assert a != nil, "x"
+assert a.len > 0, "y"
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident))
+        (primarySuffix
+          (cmdCall
+            (expr
+              (primary
+                (symbol
+                  (ident)))
+              (operator)
+              (primary
+                (literal
+                  (nil_lit))))
+            (expr
+              (primary
+                (literal
+                  (str_lit)))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident))
+        (primarySuffix
+          (cmdCall
+            (expr
+              (primary
+                (symbol
+                  (ident))
+                (primarySuffix
+                  (qualifiedSuffix
+                    (symbol
+                      (ident)))))
+              (operator)
+              (primary
+                (literal
+                  (int_lit))))
+            (expr
+              (primary
+                (literal
+                  (str_lit))))))))))
+
+==================
+if and when used as values
+==================
+
+let a = if b: c elif d: e else: f
+x = (when y: 1 else: 2)
+
+---
+
+(module
+  (stmt
+    (declaration
+      (variable
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (expr
+            (ifExpr
+              (keyw)
+              (expr
+                (primary
+                  (symbol
+                    (ident))))
+              (expr
+                (primary
+                  (symbol
+                    (ident))))
+              (elifStmt
+                (keyw)
+                (expr
+                  (primary
+                    (symbol
+                      (ident))))
+                (expr
+                  (primary
+                    (symbol
+                      (ident)))))
+              (elseStmt
+                (keyw)
+                (expr
+                  (primary
+                    (symbol
+                      (ident)))))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (par
+            (expr
+              (whenExpr
+                (keyw)
+                (expr
+                  (primary
+                    (symbol
+                      (ident))))
+                (expr
+                  (primary
+                    (literal
+                      (int_lit))))
+                (elseStmt
+                  (keyw)
+                  (expr
+                    (primary
+                      (literal
+                        (int_lit)))))))))))))
+
+==================
+empty generalized string literals
+==================
+
+x = cstring""
+y = fmt""
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (generalizedLit
+            (generalized_str_lit
+              (ident)))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (literal
+            (interpolated_str_lit)))))))
+
+==================
+do with parentheses
+==================
+
+addCallback do():
+  d
+
+---
+
+(module
+  (stmt
+    (complexPostExprBlocks
+      (primary
+        (symbol
+          (ident)))
+      (postExprDo
+        (keyw)
+        (paramList)
+        (block
+          (stmt
+            (exprStmt
+              (primary
+                (symbol
+                  (ident))))))))))
+
+==================
+cast pragma
+==================
+
+{.cast(noSideEffect).}:
+  d
+
+---
+
+(module
+  (stmt
+    (pragmaStmt
+      (pragma
+        (pragmaExprColonEqExpr
+          (expr
+            (primary
+              (castExpr
+                (keyw)
+                (exprColonExpr
+                  (expr
+                    (primary
+                      (symbol
+                        (ident))))))))))
+      (block
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident)))))))))

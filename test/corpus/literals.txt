@@ -2124,3 +2124,28 @@ hi{'i'}"""
                   (literal
                     (char_lit)))))))))))
 
+==================
+upper case escapes
+==================
+
+discard '\L'
+discard "\L\C\P"
+
+---
+
+(module
+  (stmt
+    (discardStmt
+      (keyw)
+      (expr
+        (primary
+          (literal
+            (char_lit
+              (char_esc_seq)))))))
+  (stmt
+    (discardStmt
+      (keyw)
+      (expr
+        (primary
+          (literal
+            (str_lit)))))))

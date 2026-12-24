@@ -67,9 +67,10 @@ const PREC = {
 };
 
 const TOKEN_PREC = {
-  comment: -4,
-  multilineComment: -3,
-  docComment: -2,
+  comment: -5,
+  docComment: -4,
+  commentHash: -3, // a lone `#` inside a block comment: above the line comments, below `#[`
+  multilineComment: -2,
   multilineDocComment: -1,
 
   conceptOf: 100,
@@ -83,7 +84,7 @@ const DYNAMIC_PREC = {
   // par: 1,
 
   _primaryKeyw: -1,
-  typeDef: 1,
+  typeDef: 10, // above the named-field scores of `(a, b)` read as a tuple value
   bindStmt: 2,
   exprColonExpr: 1,
   varTuple: 2,
@@ -97,6 +98,7 @@ module.exports = grammar({
   conflicts: ($) => [
     [$.bindStmt, $._primaryKeyw],
     [$.variable, $._primaryKeyw],
+    [$._parVariable, $._primaryKeyw],
     [$.typeDef, $._primaryKeyw],
     [$.exprColonExpr, $.exprColonEqExpr],
     [$.exprColonExpr, $.symbolEqExpr],
@@ -124,7 +126,7 @@ module.exports = grammar({
 
     module: ($) => repeat($.stmt),
 
-    stmt: ($) => choice($._simpleStmts, $._complexStmt),
+    stmt: ($) => choice($._simpleStmts, seq($._complexStmt, optional(";"))),
 
     _simpleStmts: ($) => seq(sep_repeat1($._simpleStmt, ";"), prec(PREC.simpleStmtsNewline, $._newline)),
 
@@ -156,7 +158,21 @@ module.exports = grammar({
         //   $.tryExpr,
         // ),
         $._simpleExpr,
+        $.ifExpr,
+        $.whenExpr,
       ),
+
+    // The one-line forms used as values: `if a: b else: c`.
+    ifExpr: ($) => seq(alias("if", $.keyw), $._condExpr),
+
+    whenExpr: ($) => seq(alias("when", $.keyw), $._condExpr),
+
+    _condExpr: ($) =>
+      seq($.expr, $._colcom, $.expr, repeat(alias($._elifExpr, $.elifStmt)), alias($._elseExpr, $.elseStmt)),
+
+    _elifExpr: ($) => seq(alias("elif", $.keyw), $.expr, $._colcom, $.expr),
+
+    _elseExpr: ($) => seq(alias("else", $.keyw), $._colcom, $.expr),
 
     _complexStmt: ($) =>
       choice(
@@ -216,6 +232,7 @@ module.exports = grammar({
             choice($.tupleDecl, $.enumDecl, $.objectDecl, $.conceptDecl, $.subrangeDecl, $.symbol),
             repeat($.primarySuffix),
           ),
+          seq(repeat($.primaryPrefix), $.tupleTypeDesc),
           seq(repeat($.primaryPrefix), $.routineExprTypeDesc),
         ),
       ),
@@ -430,12 +447,15 @@ module.exports = grammar({
     forStmt: ($) =>
       seq(
         alias("for", $.keyw),
-        sep_repeat1($._identWithPragma, $._comma),
+        // `for i, (key, value) in ...`
+        sep_repeat1(choice($._identWithPragma, $.forTuple), $._comma),
         alias("in", $.keyw),
         $.expr,
         $._colcom,
         $._suite,
       ),
+
+    forTuple: ($) => seq("(", sep_repeat1($._identWithPragma, $._comma), ")"),
 
     blockStmt: ($) => seq(alias("block", $.keyw), optional($.symbol), $._colcom, $._suite),
 
@@ -478,12 +498,19 @@ module.exports = grammar({
 
     genericParam: ($) =>
       prec.left(
-        seq(sep_repeat1($.symbol, $._comma), optional(seq($._colon, $.expr)), optional(seq("=", optInd($, $.expr)))),
+        seq(
+          sep_repeat1($.symbol, $._comma),
+          // `T: ref` or `T: ptr` constrain to a whole kind of type.
+          optional(seq($._colon, choice($.expr, alias(choice("ref", "ptr", "var", "distinct"), $.keyw)))),
+          optional(seq("=", optInd($, $.expr))),
+        ),
       ),
 
     genericParamList: ($) => seq("[", sep_repeat($.genericParam, choice($._comma, $._semicolon)), "]"),
 
-    paramList: ($) => seq("(", sep_repeat($.paramColonEquals, choice($._comma, $._semicolon)), ")"),
+    // `proc(a: A)` and `proc (a: A)` are the same.
+    paramList: ($) =>
+      seq(choice("(", token.immediate("(")), sep_repeat($.paramColonEquals, choice($._comma, $._semicolon)), ")"),
 
     // use seq(optional($.paramList), optional($.paramListArrow/Colon)) instead of
     paramListArrow: ($) => seq("->", $.typeDesc),
@@ -565,7 +592,7 @@ module.exports = grammar({
     //   ))),
     // )),
 
-    _simpleExpr: ($) => prec.left(seq(sep_repeat1($.primary, $.operator, false), optional($.pragma))),
+    _simpleExpr: ($) => prec.right(seq(sep_repeat1($.primary, $.operator, false), optional($.pragma))),
 
     // ========================================================================
     // tidbits
@@ -595,18 +622,38 @@ module.exports = grammar({
     primaryTypeDesc: ($) =>
       prec.left(
         choice(
-          seq(repeat($.primaryPrefix), choice($.tupleDesc, $.symbol), repeat($.primarySuffix)),
-          seq(repeat($.primaryPrefix), $.routineExprTypeDesc),
+          seq(repeat($._typePrefix), choice($.tupleDesc, $.symbol), repeat($.primarySuffix)),
+          // `(int, string)`
+          seq(repeat($._typePrefix), $.tupleTypeDesc),
+          seq(repeat($._typePrefix), $.routineExprTypeDesc),
+          // `static[T]`, `type[T]`, `ptr[T]`
+          seq(
+            repeat($._typePrefix),
+            alias(choice("static", "type", "ref", "ptr"), $.keyw),
+            alias($._indexSuffix, $.primarySuffix),
+          ),
         ),
       ),
+
+    // `sink`, `lent` and `owned` are keywords only in front of a type.
+    _typePrefix: ($) => choice($.primaryPrefix, alias(choice("sink", "lent", "owned"), $.keyw)),
+
+    _indexSuffix: ($) => $.indexSuffix,
+
+    tupleTypeDesc: ($) => seq("(", sep_repeat1($.typeDesc, $._comma), ")"),
 
     paramTypeDesc: ($) =>
       seq($._simpleExprTypeDesc, optional($.paramConstraint), optional(seq(alias("not", $.keyw), $.nil_lit))),
 
     pragma: ($) =>
-      seq("{.", repeat(seq(alias($.exprColonEqExpr, $.pragmaExprColonEqExpr), optional($._comma))), choice(".}", "}")),
+      // `{.` outranks the `{` of a parameter constraint, which may follow the same type.
+      seq(
+        token(prec(TOKEN_PREC.paramConstraint + 1, "{.")),
+        repeat(seq(alias($.exprColonEqExpr, $.pragmaExprColonEqExpr), optional($._comma))),
+        choice(".}", "}"),
+      ),
 
-    symbolEqExpr: ($) => seq(optional(seq($.symbol, "=")), $.expr),
+    symbolEqExpr: ($) => choice(prec(1, seq($.symbol, "=", $.expr)), $.expr),
 
     symbolEqExprList: ($) => sep_repeat1($.symbolEqExpr, $._comma),
 
@@ -616,7 +663,8 @@ module.exports = grammar({
 
     exprColonEqExpr: ($) => seq($.expr, optional(seq(choice(":", "="), $.expr))),
 
-    exprColonEqExprList: ($) => sep_repeat1($.exprColonEqExpr, $._comma),
+    // `;` separates the fields of a tuple type written as an argument: `seq[tuple[a: A; b: B]]`.
+    exprColonEqExprList: ($) => sep_repeat1($.exprColonEqExpr, choice($._comma, $._semicolon)),
 
     // goes into
     // exprColonEqExpr: do
@@ -654,7 +702,8 @@ module.exports = grammar({
       ),
 
     // it's extracted from doBlock, since doBlock has a distinct syntax
-    postExprDo: ($) => seq(alias("do", $.keyw), ":", $._suite),
+    postExprDo: ($) =>
+      seq(alias("do", $.keyw), optional($.paramList), optional($.paramListArrow), optional($.pragma), ":", $._suite),
 
     postExprOf: ($) => seq(alias("of", $.keyw), $.exprList, ":", $._suite),
 
@@ -669,7 +718,14 @@ module.exports = grammar({
     // https://nim-lang.org/docs/manual_experimental.html#do-notation
     // doBlock with paramList
     doBlock: ($) =>
-      seq(alias("do", $.keyw), $.paramList, optional($.paramListArrow), optional($.pragma), $._colcom, $._suite),
+      seq(
+        alias("do", $.keyw),
+        optional($.paramList),
+        optional($.paramListArrow),
+        optional($.pragma),
+        $._colcom,
+        $._suite,
+      ),
 
     exprList: ($) => sep_repeat1($.expr, $._comma),
 
@@ -766,14 +822,15 @@ module.exports = grammar({
 
     _identVisDot: ($) => seq($.symbol, optional(seq(".", $.symbol)), optional($.opr)),
 
-    _identVis: ($) => prec.right(seq($.symbol, optional(alias("*", $.opr)))),
+    // The export marker outranks the operator `*:` that `a*: T` would otherwise lex as.
+    _identVis: ($) => prec.right(seq($.symbol, optional(alias(token(prec(1, "*")), $.opr)))),
 
     _identOrLiteral: ($) =>
       choice(
         $.literal,
         $.generalizedLit,
         $.tupleConstr,
-        // $.par,
+        $.par,
         $.symbol,
         $.arrayConstr,
         $.setConstr,
@@ -781,7 +838,12 @@ module.exports = grammar({
         $.castExpr,
       ),
 
-    castExpr: ($) => seq(alias("cast", $.keyw), "[", $.typeDesc, "]", "(", $.expr, ")"),
+    castExpr: ($) =>
+      seq(
+        alias("cast", $.keyw),
+        // `{.cast(noSideEffect).}` has no type.
+        choice(seq("[", $.typeDesc, "]", "(", $.expr, ")"), seq("(", $.exprColonExpr, ")")),
+      ),
 
     routineExprTypeDesc: ($) =>
       prec.right(
@@ -799,15 +861,20 @@ module.exports = grammar({
           alias(choice("proc", "func", "iterator"), $.keyw),
           seq(optional($.paramList), optional($.paramListColon)),
           optional($.pragma),
-          seq("=", $._suite),
+          // Without a body this is a type written as an argument: `seq[proc ()]`.
+          // A body inside parentheses ends without a newline.
+          optional(seq("=", $._suite)),
         ),
       ),
 
-    // par: $ => prec.dynamic(TOKEN_PREC.par, seq(
-    //   alias('(', $.openParen),
-    //   $._suite,
-    //   alias(')', $.closeParen),
-    // )),
+    // `(expr)`, and the statement list form `(let x = f(); x > 0)`.
+    par: ($) => prec(-1, seq("(", repeat(seq($._parStmt, ";")), $.expr, ")")),
+
+    _parStmt: ($) => choice(alias($._parVariable, $.variable), alias($._parAssignment, $.exprStmt), $.expr),
+
+    _parAssignment: ($) => prec(-2, seq($.expr, "=", $.expr)),
+
+    _parVariable: ($) => seq(alias(choice("let", "var"), $.keyw), $.declColonEquals),
 
     symbol: ($) =>
       choice(
@@ -818,7 +885,7 @@ module.exports = grammar({
               $.ident,
               $.literal,
               $.operator,
-              alias(choice("(", ")", "[", "]", "{", "}", "=", "!", "?", "'", "."), $.operator),
+              alias(choice("(", ")", "[", "]", "{", "}", "=", "!", "'", "."), $.operator),
             ),
           ),
           "`",
@@ -826,7 +893,7 @@ module.exports = grammar({
         $.ident,
       ),
 
-    ident: ($) => /[a-zA-Z\x80-\xff](_?[a-zA-Z0-9\x80-\xff])*/,
+    ident: ($) => /_|[a-zA-Z\x80-\xff](_?[a-zA-Z0-9\x80-\xff])*/,
 
     // ========================================================================
     // constructors
@@ -947,7 +1014,7 @@ module.exports = grammar({
      */
     char_lit: ($) => seq("'", choice(/[^\n\r']/, $.char_esc_seq), "'"),
 
-    char_esc_seq: ($) => token(seq("\\", choice(/[rcnlftv\\"'abe]/, /x[0-9a-fA-F]{2}/, /[0-9]{1,3}/))),
+    char_esc_seq: ($) => token(seq("\\", choice(/[prcnlftvPRCNLFTVABE\\"'abe]/, /x[0-9a-fA-F]{2}/, /[0-9]{1,3}/))),
 
     str_lit: ($) => seq('"', repeat(choice(token.immediate(/[^\n\r"]/), $.str_esc_seq)), token.immediate('"')),
 
@@ -965,9 +1032,14 @@ module.exports = grammar({
     generalized_str_lit: ($) =>
       seq(
         $.ident,
-        token.immediate(/".[^"]/), // to disambiguate from GENERALIZED_TRIPLESTR_LIT
-        token.immediate(repeat(/[^\r\n"]|""/)),
-        token.immediate('"'),
+        choice(
+          token.immediate('""'),
+          seq(
+            token.immediate(/"([^\r\n"]|"")/), // to disambiguate from GENERALIZED_TRIPLESTR_LIT
+            token.immediate(repeat(/[^\r\n"]|""/)),
+            token.immediate('"'),
+          ),
+        ),
       ),
 
     generalized_triplestr_lit: ($) =>
@@ -991,9 +1063,10 @@ module.exports = grammar({
             token.immediate('"'),
           ),
         ),
+        seq("fmt", token.immediate('""')),
         seq(
           "fmt",
-          token.immediate(/".[^"]/), // to disambiguate from GENERALIZED_TRIPLESTR_LIT
+          token.immediate(/"([^\r\n"]|"")/), // to disambiguate from GENERALIZED_TRIPLESTR_LIT
           repeat(choice(token.immediate(/[^\r\n"]|""/), seq(token.immediate("{"), $.expr, token.immediate("}")))),
           token.immediate('"'),
         ),
@@ -1031,6 +1104,7 @@ module.exports = grammar({
     _op2: ($) =>
       choice(
         "@",
+        "?",
         /[@:?][=+\-*\/<>@$~&%|!?^.\\]/, //no :: or :
         /[@:?][=+\-*\/<>@$~&%|!?^.:\\][=+\-*\/<>@$~&%|!?^.:\\]+/,
       ),
@@ -1100,13 +1174,36 @@ module.exports = grammar({
 
     comment: ($) => token(prec(TOKEN_PREC.comment, seq("#", token.immediate(/.*/)))),
 
-    // TODO: nested multilineComment
-    multilineComment: ($) => seq(token(prec(TOKEN_PREC.multilineComment, "#[")), repeat(/./), "]#"),
+    // Block comments nest.
+    multilineComment: ($) =>
+      seq(
+        token(prec(TOKEN_PREC.multilineComment, "#[")),
+        repeat(
+          choice(
+            $.multilineComment,
+            token.immediate(prec(TOKEN_PREC.commentHash, /([^#\]]|#+[^#\[\]])+/)),
+            token.immediate(prec(TOKEN_PREC.commentHash, "#")),
+            token.immediate("]"),
+          ),
+        ),
+        token.immediate("]#"),
+      ),
 
     docComment: ($) => token(prec(TOKEN_PREC.docComment, seq("##", token.immediate(/.*/)))),
 
-    // TODO: nested multilineDocComment
-    multilineDocComment: ($) => seq(token(prec(TOKEN_PREC.multilineDocComment, "##[")), repeat(/./), "]##"),
+    multilineDocComment: ($) =>
+      seq(
+        token(prec(TOKEN_PREC.multilineDocComment, "##[")),
+        repeat(
+          choice(
+            $.multilineDocComment,
+            token.immediate(prec(TOKEN_PREC.commentHash, /([^#\]]|#+[^#\[\]])+/)),
+            token.immediate(prec(TOKEN_PREC.commentHash, "#")),
+            token.immediate("]"),
+          ),
+        ),
+        token.immediate("]##"),
+      ),
   },
 });
 
