@@ -1500,3 +1500,46 @@ mixin a.
 
 
 
+
+==================
+Block indented more than 127 columns
+==================
+
+if a:
+                                                                                                                                                                                                        if b:
+                                                                                                                                                                                                                                                                                                            discard c
+                                                                                                                                                                                                        discard d
+
+---
+
+(module
+  (stmt
+    (ifStmt
+      (keyw)
+      (expr
+        (primary
+          (symbol
+            (ident))))
+      (block
+        (stmt
+          (ifStmt
+            (keyw)
+            (expr
+              (primary
+                (symbol
+                  (ident))))
+            (block
+              (stmt
+                (discardStmt
+                  (keyw)
+                  (expr
+                    (primary
+                      (symbol
+                        (ident)))))))))
+        (stmt
+          (discardStmt
+            (keyw)
+            (expr
+              (primary
+                (symbol
+                  (ident))))))))))
