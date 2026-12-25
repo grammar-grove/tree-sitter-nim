@@ -169,6 +169,8 @@
 ; keywords related to conditionals (e.g. `if` / `else`)
 
 (forStmt . (keyw) @repeat (keyw) @repeat)
+(forExpr (keyw) @repeat (#any-of? @repeat "for" "in"))
+(forExpr (keyw) @conditional (#eq? @conditional "if"))
 (whileStmt (keyw) @repeat)
 (breakStmt (keyw) @repeat)
 (continueStmt (keyw) @repeat)
