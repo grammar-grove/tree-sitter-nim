@@ -1,0 +1,832 @@
+======================================================
+command call as the value of a definition in a section
+======================================================
+
+const
+  Limit = Duration high(int)
+  Floor = Duration(-1)
+
+---
+
+(module
+  (stmt
+    (declaration
+      (constant
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (expr
+            (primary
+              (symbol
+                (ident))
+              (primarySuffix
+                (cmdCall
+                  (expr
+                    (primary
+                      (symbol
+                        (ident))
+                      (primarySuffix
+                        (functionCall
+                          (symbolEqExprList
+                            (symbolEqExpr
+                              (expr
+                                (primary
+                                  (symbol
+                                    (ident)))))))))))))))
+        (declColonEquals
+          (symbol
+            (ident))
+          (expr
+            (primary
+              (symbol
+                (ident))
+              (primarySuffix
+                (functionCall
+                  (symbolEqExprList
+                    (symbolEqExpr
+                      (expr
+                        (primary
+                          (primaryPrefix
+                            (prefixOperator
+                              (operator)))
+                          (literal
+                            (int_lit)))))))))))))))
+
+====================================
+type with a pragma and no definition
+====================================
+
+type
+  size* {.magic: Size.}   ## Width of a word.
+  other* = size
+
+---
+
+(module
+  (stmt
+    (declaration
+      (typeDef
+        (keyw)
+        (symbol
+          (ident))
+        (opr)
+        (pragma
+          (pragmaExprColonEqExpr
+            (expr
+              (primary
+                (symbol
+                  (ident))))
+            (expr
+              (primary
+                (symbol
+                  (ident))))))
+        (docComment)
+        (symbol
+          (ident))
+        (opr)
+        (primaryTypeDef
+          (symbol
+            (ident)))))))
+
+=========================
+case as an assigned value
+=========================
+
+result = case shape
+of square, circle:
+  area
+else:
+  0
+count = 1
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (caseStmt
+        (keyw)
+        (expr
+          (primary
+            (symbol
+              (ident))))
+        (ofBranch
+          (keyw)
+          (exprList
+            (expr
+              (primary
+                (symbol
+                  (ident))))
+            (expr
+              (primary
+                (symbol
+                  (ident)))))
+          (block
+            (stmt
+              (exprStmt
+                (primary
+                  (symbol
+                    (ident)))))))
+        (elseStmt
+          (keyw)
+          (block
+            (stmt
+              (exprStmt
+                (primary
+                  (literal
+                    (int_lit))))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (literal
+            (int_lit)))))))
+
+========================
+case as a declared value
+========================
+
+let name =
+  case shape
+  of square: "s"
+  of circle, oval: "c"
+  else: "?"
+let size = 1
+
+---
+
+(module
+  (stmt
+    (declaration
+      (variable
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (caseStmt
+            (keyw)
+            (expr
+              (primary
+                (symbol
+                  (ident))))
+            (ofBranch
+              (keyw)
+              (exprList
+                (expr
+                  (primary
+                    (symbol
+                      (ident)))))
+              (block
+                (exprStmt
+                  (primary
+                    (literal
+                      (str_lit))))))
+            (ofBranch
+              (keyw)
+              (exprList
+                (expr
+                  (primary
+                    (symbol
+                      (ident))))
+                (expr
+                  (primary
+                    (symbol
+                      (ident)))))
+              (block
+                (exprStmt
+                  (primary
+                    (literal
+                      (str_lit))))))
+            (elseStmt
+              (keyw)
+              (block
+                (exprStmt
+                  (primary
+                    (literal
+                      (str_lit)))))))))))
+  (stmt
+    (declaration
+      (variable
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (expr
+            (primary
+              (literal
+                (int_lit)))))))))
+
+===================
+case in parentheses
+===================
+
+total = base + (case digit
+  of 1: one
+  of 2, 3: more
+  else: none)
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (symbol
+            (ident)))
+        (operator)
+        (primary
+          (par
+            (caseStmt
+              (keyw)
+              (expr
+                (primary
+                  (symbol
+                    (ident))))
+              (ofBranch
+                (keyw)
+                (exprList
+                  (expr
+                    (primary
+                      (literal
+                        (int_lit)))))
+                (block
+                  (exprStmt
+                    (primary
+                      (symbol
+                        (ident))))))
+              (ofBranch
+                (keyw)
+                (exprList
+                  (expr
+                    (primary
+                      (literal
+                        (int_lit))))
+                  (expr
+                    (primary
+                      (literal
+                        (int_lit)))))
+                (block
+                  (exprStmt
+                    (primary
+                      (symbol
+                        (ident))))))
+              (elseStmt
+                (keyw)
+                (block
+                  (exprStmt
+                    (primary
+                      (symbol
+                        (ident)))))))))))))
+
+===========================
+for in a generator argument
+===========================
+
+evens = collect(for item in items: if item > 0: item)
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (symbol
+            (ident))
+          (primarySuffix
+            (functionCall
+              (symbolEqExprList
+                (symbolEqExpr
+                  (expr
+                    (forExpr
+                      (keyw)
+                      (symbol
+                        (ident))
+                      (keyw)
+                      (expr
+                        (primary
+                          (symbol
+                            (ident))))
+                      (keyw)
+                      (expr
+                        (primary
+                          (symbol
+                            (ident)))
+                        (operator)
+                        (primary
+                          (literal
+                            (int_lit))))
+                      (expr
+                        (primary
+                          (symbol
+                            (ident)))))))))))))))
+
+===========================================
+closing parenthesis ends a routine argument
+===========================================
+
+sorted = sort(values, proc(a, b: int): int = cmp(a, b))
+run(proc () =
+  total += 1)
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (symbol
+            (ident))
+          (primarySuffix
+            (functionCall
+              (symbolEqExprList
+                (symbolEqExpr
+                  (expr
+                    (primary
+                      (symbol
+                        (ident)))))
+                (symbolEqExpr
+                  (expr
+                    (primary
+                      (routineExpr
+                        (keyw)
+                        (paramList
+                          (paramColonEquals
+                            (symbol
+                              (ident))
+                            (symbol
+                              (ident))
+                            (typeDesc
+                              (primaryTypeDesc
+                                (symbol
+                                  (ident))))))
+                        (paramListColon
+                          (typeDesc
+                            (primaryTypeDesc
+                              (symbol
+                                (ident)))))
+                        (block
+                          (exprStmt
+                            (primary
+                              (symbol
+                                (ident))
+                              (primarySuffix
+                                (functionCall
+                                  (symbolEqExprList
+                                    (symbolEqExpr
+                                      (expr
+                                        (primary
+                                          (symbol
+                                            (ident)))))
+                                    (symbolEqExpr
+                                      (expr
+                                        (primary
+                                          (symbol
+                                            (ident))))))))))))))))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident))
+        (primarySuffix
+          (functionCall
+            (symbolEqExprList
+              (symbolEqExpr
+                (expr
+                  (primary
+                    (routineExpr
+                      (keyw)
+                      (paramList)
+                      (block
+                        (stmt
+                          (exprStmt
+                            (primary
+                              (symbol
+                                (ident)))
+                            (operator)
+                            (primary
+                              (literal
+                                (int_lit)))))))))))))))))
+
+=======================================
+variable as a statement list expression
+=======================================
+
+x = (var y = 1)
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (par
+            (variable
+              (keyw)
+              (declColonEquals
+                (symbol
+                  (ident))
+                (expr
+                  (primary
+                    (literal
+                      (int_lit))))))))))))
+
+=======================================
+method chain continued on a deeper line
+=======================================
+
+proc main() =
+  await fetch(url)
+    .then(decode)
+    .catch(report)
+  done()
+
+---
+
+(module
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (paramList)
+      (block
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident))
+              (primarySuffix
+                (cmdCall
+                  (expr
+                    (primary
+                      (symbol
+                        (ident))
+                      (primarySuffix
+                        (functionCall
+                          (symbolEqExprList
+                            (symbolEqExpr
+                              (expr
+                                (primary
+                                  (symbol
+                                    (ident))))))))
+                      (primarySuffix
+                        (qualifiedSuffix
+                          (symbol
+                            (ident))))
+                      (primarySuffix
+                        (functionCall
+                          (symbolEqExprList
+                            (symbolEqExpr
+                              (expr
+                                (primary
+                                  (symbol
+                                    (ident))))))))
+                      (primarySuffix
+                        (qualifiedSuffix
+                          (symbol
+                            (ident))))
+                      (primarySuffix
+                        (functionCall
+                          (symbolEqExprList
+                            (symbolEqExpr
+                              (expr
+                                (primary
+                                  (symbol
+                                    (ident)))))))))))))))
+        (stmt
+          (exprStmt
+            (primary
+              (symbol
+                (ident))
+              (primarySuffix
+                (functionCall)))))))))
+
+=======================
+fmt called as a routine
+=======================
+
+x = fmt(pattern)
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (symbol
+            (ident))
+          (primarySuffix
+            (functionCall
+              (symbolEqExprList
+                (symbolEqExpr
+                  (expr
+                    (primary
+                      (symbol
+                        (ident)))))))))))))
+
+==============================
+lone exclamation mark operator
+==============================
+
+result = !any()
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (primaryPrefix
+            (prefixOperator
+              (operator)))
+          (symbol
+            (ident))
+          (primarySuffix
+            (functionCall)))))))
+
+=========================
+range as a parameter type
+=========================
+
+proc digits(radix: 2..36)
+
+---
+
+(module
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (paramList
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (int_lit))
+            (operator)
+            (primaryTypeDesc
+              (int_lit))))))))
+
+===========================================
+static block after a colon on the same line
+===========================================
+
+runnableExamples: static: doAssert ready
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (postExprBlocks
+        (staticStmt
+          (keyw)
+          (block
+            (exprStmt
+              (primary
+                (symbol
+                  (ident))
+                (primarySuffix
+                  (cmdCall
+                    (expr
+                      (primary
+                        (symbol
+                          (ident))))))))))))))
+
+====================
+keyword type classes
+====================
+
+when T is ref:
+  discard
+elif T is distinct:
+  discard
+proc f[T: enum](a: T)
+x = T is ref|ptr
+template g(t: type): bool = true
+
+---
+
+(module
+  (stmt
+    (whenStmt
+      (keyw)
+      (expr
+        (primary
+          (symbol
+            (ident)))
+        (operator
+          (keyw))
+        (primary
+          (keyw)))
+      (block
+        (stmt
+          (discardStmt
+            (keyw))))
+      (elifStmt
+        (keyw)
+        (expr
+          (primary
+            (symbol
+              (ident)))
+          (operator
+            (keyw))
+          (primary
+            (keyw)))
+        (block
+          (stmt
+            (discardStmt
+              (keyw)))))))
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (genericParamList
+        (genericParam
+          (symbol
+            (ident))
+          (expr
+            (primary
+              (keyw)))))
+      (paramList
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (symbol
+                (ident))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (symbol
+            (ident)))
+        (operator
+          (keyw))
+        (primary
+          (primaryPrefix
+            (keyw))
+          (primaryPrefix
+            (prefixOperator
+              (operator)))
+          (keyw)))))
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (paramList
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (keyw)))))
+      (paramListColon
+        (typeDesc
+          (primaryTypeDesc
+            (symbol
+              (ident)))))
+      (block
+        (exprStmt
+          (primary
+            (literal
+              (bool_lit))))))))
+
+=======================================================
+keyword type classes and static types in a type section
+=======================================================
+
+type
+  Ordinals = int|enum|uint
+  Order = static[Kind]
+  Long = (when wide: int64 else: int32)
+
+---
+
+(module
+  (stmt
+    (declaration
+      (typeDef
+        (keyw)
+        (symbol
+          (ident))
+        (primaryTypeDef
+          (symbol
+            (ident)))
+        (operator)
+        (primaryTypeDef
+          (keyw))
+        (operator)
+        (primaryTypeDef
+          (symbol
+            (ident)))
+        (symbol
+          (ident))
+        (primaryTypeDef
+          (keyw)
+          (primarySuffix
+            (indexSuffix
+              (exprColonEqExprList
+                (exprColonEqExpr
+                  (expr
+                    (primary
+                      (symbol
+                        (ident)))))))))
+        (symbol
+          (ident))
+        (primaryTypeDef
+          (par
+            (whenExpr
+              (keyw)
+              (expr
+                (primary
+                  (symbol
+                    (ident))))
+              (expr
+                (primary
+                  (symbol
+                    (ident))))
+              (elseStmt
+                (keyw)
+                (expr
+                  (primary
+                    (symbol
+                      (ident))))))))))))
+
+========================================
+generic return type of a proc expression
+========================================
+
+x = proc (): seq[int] = discard
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident)))
+      (expr
+        (primary
+          (routineExpr
+            (keyw)
+            (paramList)
+            (paramListColon
+              (typeDesc
+                (primaryTypeDesc
+                  (symbol
+                    (ident))
+                  (primarySuffix
+                    (indexSuffix
+                      (exprColonEqExprList
+                        (exprColonEqExpr
+                          (expr
+                            (primary
+                              (symbol
+                                (ident)))))))))))
+            (block
+              (discardStmt
+                (keyw)))))))))

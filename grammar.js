@@ -84,6 +84,7 @@ const DYNAMIC_PREC = {
   // par: 1,
 
   _primaryKeyw: -1,
+  typeClass: -3,
   typeDef: 10, // above the named-field scores of `(a, b)` read as a tuple value
   bindStmt: 2,
   exprColonExpr: 1,
@@ -104,6 +105,12 @@ module.exports = grammar({
     [$.exprColonExpr, $.symbolEqExpr],
     [$.symbolColonExpr, $.symbolEqExpr],
     [$.varTuple, $.tupleConstr],
+    [$.forExpr, $._condExpr],
+    [$.enumDecl, $._typeClass],
+    [$.genericParam, $._typeClass],
+    [$.primaryTypeDesc, $._typeClass],
+    [$.primaryTypeDesc, $._primaryKeyw],
+    [$._typeClass, $._primaryKeyw],
   ],
 
   extras: ($) => [$.comment, $.docComment, $.multilineComment, $.multilineDocComment, /[\s\f\uFEFF\u2060\u200B]|\r?\n/],
@@ -116,6 +123,8 @@ module.exports = grammar({
     $._multi_string_content,
     $._interpolation_start,
     $._multi_string_end,
+    // The `_indent` of a section of definitions: only inside one does the scanner emit `_samedent`.
+    $._section_indent,
   ],
 
   word: ($) => $.ident,
@@ -160,6 +169,24 @@ module.exports = grammar({
         $._simpleExpr,
         $.ifExpr,
         $.whenExpr,
+        $.forExpr,
+      ),
+
+    // What follows the `=` of an assignment or a declaration: `case` is a value there.
+    _value: ($) => choice($.expr, $.caseStmt),
+
+    // `collect(for a in b: if a > 0: a)`: the filter has no `else`.
+    forExpr: ($) =>
+      prec.right(
+        seq(
+          alias("for", $.keyw),
+          sep_repeat1(choice($._identWithPragma, $.forTuple), $._comma, false),
+          alias("in", $.keyw),
+          $.expr,
+          $._colcom,
+          repeat(seq(alias("if", $.keyw), $.expr, $._colcom)),
+          $.expr,
+        ),
       ),
 
     // The one-line forms used as values: `if a: b else: c`.
@@ -196,6 +223,7 @@ module.exports = grammar({
         $.routine,
         $.declaration,
         $.complexPostExprBlocks,
+        alias($._caseAssignment, $.exprStmt),
       ),
 
     // ========================================================================
@@ -212,9 +240,8 @@ module.exports = grammar({
             $._identVisDot,
             // optional($.pragma),
             optional($.genericParamList),
-            optional($.pragma),
-            "=",
-            $._typeDefAux,
+            // A magic or imported type may have a pragma and no definition.
+            choice(seq(optional($.pragma), "=", $._typeDefAux), $.pragma),
           ),
         ),
       ),
@@ -234,6 +261,12 @@ module.exports = grammar({
           ),
           seq(repeat($.primaryPrefix), $.tupleTypeDesc),
           seq(repeat($.primaryPrefix), $.routineExprTypeDesc),
+          // `ordinal | enum`
+          seq(repeat($.primaryPrefix), $._typeClass),
+          // `static[T]`, `type[T]`
+          seq(repeat($.primaryPrefix), alias(choice("static", "type"), $.keyw), alias($._indexSuffix, $.primarySuffix)),
+          // `(when defined(windows): int32 else: int)`
+          alias($._parWhen, $.par),
         ),
       ),
 
@@ -257,13 +290,18 @@ module.exports = grammar({
     // FIX: var a: tuple [c: d]
     tupleDesc: ($) => seq(alias("tuple", $.keyw), "[", sep_repeat($.identColon, choice($._comma, $._semicolon)), "]"),
 
-    tupleDecl: ($) => choice($.tupleDesc, seq(alias("tuple", $.keyw), $._indent, repeat1($.identColon), $._dedent)),
+    tupleDecl: ($) =>
+      choice($.tupleDesc, seq(alias("tuple", $.keyw), $._section_indent, lines($, $.identColon), $._dedent)),
 
     enumDecl: ($) =>
       prec.right(
         seq(
           alias("enum", $.keyw),
-          choice(seq($._indent, repeat1($.enumElement), $._dedent), seq(repeat1($.enumElement), $._newline)),
+          // A comma already separates the elements of one line.
+          choice(
+            seq($._section_indent, repeat1(seq($.enumElement, optional($._samedent))), $._dedent),
+            seq(repeat1($.enumElement), $._newline),
+          ),
         ),
       ),
 
@@ -275,7 +313,7 @@ module.exports = grammar({
           alias("object", $.keyw),
           // optional($.pragma),
           optional(seq(alias("of", $.keyw), $.typeDesc)),
-          optional(seq($._indent, repeat1($.objectPart), $._dedent)),
+          optional(seq($._section_indent, lines($, $.objectPart), $._dedent)),
         ),
       ),
 
@@ -478,6 +516,9 @@ module.exports = grammar({
 
     exprStmt: ($) => seq($._simpleExpr, optional(seq("=", $.expr)), optional($.postExprBlocks)),
 
+    // Not a simple statement: it takes no newline, so that `of` may follow a branch that ends in a block.
+    _caseAssignment: ($) => seq($._simpleExpr, "=", $.caseStmt),
+
     // ========================================================================
     // routine
 
@@ -601,7 +642,7 @@ module.exports = grammar({
 
     declColonEquals: ($) =>
       prec.right(
-        seq(sep_repeat1($._identWithPragma, $._comma), optional(seq(":", $.typeDesc)), optional(seq("=", $.expr))),
+        seq(sep_repeat1($._identWithPragma, $._comma), optional(seq(":", $.typeDesc)), optional(seq("=", $._value))),
       ),
 
     identColon: ($) => seq(sep_repeat1($.ident, $._comma), ":", $.typeDesc),
@@ -622,15 +663,29 @@ module.exports = grammar({
     primaryTypeDesc: ($) =>
       prec.left(
         choice(
-          seq(repeat($._typePrefix), choice($.tupleDesc, $.symbol), repeat($.primarySuffix)),
+          // A `[` belongs to the type: in `proc (): seq[int] = x` it is not a suffix of the proc expression.
+          seq(repeat($._typePrefix), choice($.tupleDesc, $.int_lit), repeat($.primarySuffix)),
+          seq(repeat($._typePrefix), $.symbol),
+          seq(repeat($._typePrefix), $.symbol, alias($._nonIndexSuffix, $.primarySuffix), repeat($.primarySuffix)),
+          // A `[` belongs to the type: in `proc (): seq[int] = x` it is not a suffix of the proc expression.
+          prec(
+            1,
+            seq(repeat($._typePrefix), $.symbol, alias($._indexSuffix, $.primarySuffix), repeat($.primarySuffix)),
+          ),
+          // `T: type`, a kind of type on its own
+          seq(repeat($._typePrefix), $._typeClass),
           // `(int, string)`
           seq(repeat($._typePrefix), $.tupleTypeDesc),
           seq(repeat($._typePrefix), $.routineExprTypeDesc),
-          // `static[T]`, `type[T]`, `ptr[T]`
+          // `static[T]`, `ptr[T]`
           seq(
             repeat($._typePrefix),
-            alias(choice("static", "type", "ref", "ptr"), $.keyw),
+            alias(choice("static", "ref", "ptr"), $.keyw),
             alias($._indexSuffix, $.primarySuffix),
+          ),
+          // `type[T]`, and `T: type` on its own
+          prec.right(
+            seq(repeat($._typePrefix), alias("type", $.keyw), optional(alias($._indexSuffix, $.primarySuffix))),
           ),
         ),
       ),
@@ -639,6 +694,18 @@ module.exports = grammar({
     _typePrefix: ($) => choice($.primaryPrefix, alias(choice("sink", "lent", "owned"), $.keyw)),
 
     _indexSuffix: ($) => $.indexSuffix,
+
+    // A keyword that names a whole kind of type, as in `T is ref` and `int | ptr`.
+    _typeClass: ($) => alias(prec.dynamic(DYNAMIC_PREC.typeClass, choice("ref", "ptr", "distinct", "enum")), $.keyw),
+
+    _nonIndexSuffix: ($) =>
+      choice(
+        $.functionCall,
+        alias($.immediateFunctionCall, $.functionCall),
+        $.objectConstr,
+        $.qualifiedSuffix,
+        $.patternBind,
+      ),
 
     tupleTypeDesc: ($) => seq("(", sep_repeat1($.typeDesc, $._comma), ")"),
 
@@ -680,7 +747,8 @@ module.exports = grammar({
     // commandParam: do
 
     // of/else: https://nim-lang.org/docs/manual.html#macros-caseminusof-macro
-    postExprBlocks: ($) => prec.left(seq(":", choice(alias($._simpleStmts, $.block), seq($._indent, $.block)))),
+    postExprBlocks: ($) =>
+      prec.left(seq(":", choice(alias($._simpleStmts, $.block), seq($._indent, $.block), $.staticStmt))),
 
     // Has to in _complexStmt, so that it can match multiple branches.
     // If it's in exprStmt with postExprBlocks, it is below _simpleStmts
@@ -737,7 +805,7 @@ module.exports = grammar({
         choice(
           seq(
             repeat($.primaryPrefix),
-            choice($.routineExpr, $._identOrLiteral),
+            choice($.routineExpr, $._identOrLiteral, $._typeClass),
             repeat($.primarySuffix),
             optional(alias($._primarySuffix, $.primarySuffix)),
           ),
@@ -868,7 +936,13 @@ module.exports = grammar({
       ),
 
     // `(expr)`, and the statement list form `(let x = f(); x > 0)`.
-    par: ($) => prec(-1, seq("(", repeat(seq($._parStmt, ";")), $.expr, ")")),
+    par: ($) =>
+      prec(
+        -1,
+        seq("(", repeat(seq($._parStmt, ";")), choice($.expr, $.caseStmt, alias($._parVariable, $.variable)), ")"),
+      ),
+
+    _parWhen: ($) => seq("(", $.whenExpr, ")"),
 
     _parStmt: ($) => choice(alias($._parVariable, $.variable), alias($._parAssignment, $.exprStmt), $.expr),
 
@@ -885,7 +959,7 @@ module.exports = grammar({
               $.ident,
               $.literal,
               $.operator,
-              alias(choice("(", ")", "[", "]", "{", "}", "=", "!", "'", "."), $.operator),
+              alias(choice("(", ")", "[", "]", "{", "}", "=", "'", "."), $.operator),
             ),
           ),
           "`",
@@ -1063,10 +1137,9 @@ module.exports = grammar({
             token.immediate('"'),
           ),
         ),
-        seq("fmt", token.immediate('""')),
+        token(prec(PREC.interpolated_str_lit, 'fmt""')),
         seq(
-          "fmt",
-          token.immediate(/"([^\r\n"]|"")/), // to disambiguate from GENERALIZED_TRIPLESTR_LIT
+          token(prec(PREC.interpolated_str_lit, /fmt"([^\r\n"]|"")/)), // to disambiguate from GENERALIZED_TRIPLESTR_LIT
           repeat(choice(token.immediate(/[^\r\n"]|""/), seq(token.immediate("{"), $.expr, token.immediate("}")))),
           token.immediate('"'),
         ),
@@ -1074,7 +1147,7 @@ module.exports = grammar({
 
     interpolated_triplestr_lit: ($) =>
       seq(
-        choice(prec(PREC.interpolated_str_lit, seq("&", '"""')), 'fmt"""'),
+        choice(prec(PREC.interpolated_str_lit, seq("&", '"""')), token(prec(PREC.interpolated_str_lit + 1, 'fmt"""'))),
         repeat(choice(seq($._interpolation_start, $.expr, token.immediate("}")), $._multi_string_content)),
         $._multi_string_end,
       ),
@@ -1146,7 +1219,7 @@ module.exports = grammar({
     _op9: ($) =>
       choice(alias(choice("div", "mod", "shl", "shr"), $.keyw), "*", "/", "%", /[*%/\\][=+\-*\/<>@$~&%|!?^.:\\]+/),
 
-    _op10: ($) => choice(/[\$\^][=+\-*\/<>@$~&%|!?^.:\\]*/),
+    _op10: ($) => choice("!", /[\$\^][=+\-*\/<>@$~&%|!?^.:\\]*/),
 
     _operators: ($) => choice($._op0, $._op1, $._op2, $._op3, $._op4, $._op5, $._op6, $._op7, $._op8, $._op9, $._op10),
 
@@ -1235,7 +1308,12 @@ function optParen($, content) {
 }
 
 function section($, content) {
-  return choice(content, seq($._indent, repeat1(content), $._dedent));
+  return choice(content, seq($._section_indent, lines($, content), $._dedent));
+}
+
+// Without the `_samedent` a command call would take the next definition as its argument.
+function lines($, content) {
+  return seq(content, repeat(seq($._samedent, content)));
 }
 
 function sep_repeat1(content, separator, allow_trailing = true) {

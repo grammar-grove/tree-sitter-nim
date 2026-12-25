@@ -13,16 +13,19 @@ commit.
 
 ## Known limitations
 
-This grammar covers common Nim, not all of it: of the 501 modules in the Nim compiler and standard library, 60 (at the
-time of 0.2.0) still have at least one parse error. Nim's command syntax and expression-oriented blocks are large enough
-that closing the rest means restructuring the expression rules. Known causes:
+This grammar covers common Nim, not all of it: of the 501 modules in the Nim compiler and standard library, 25 (at the
+time of 0.2.0) still have at least one parse error. Nim's command syntax and expression-oriented blocks are wider than
+the expression rules, which were not built for statements nested in expressions. Known causes:
 
-- `case`, `try`, `for` and `block` used as values, and `if` or `when` used as a value with indented branches.
-- A `proc` expression whose body is on the same line, inside parentheses: `map(s, proc(x: int): int = x)`.
+- `case` is a value only after the `=` of an assignment or declaration, or in parentheses. As a call argument it is an
+  error.
+- `try` and `block` used as values parse as a call with a block argument, not as statements, and fail as call arguments.
+- `if` and `when` used as values allow one expression in each branch, not an indented list of statements.
 - A command whose first argument is parenthesized and followed by more: `f (a), b`.
-- Keywords that stand alone as type classes: `T is ref`, `int | ptr`.
-- Generator expressions in call arguments: `collect(for a in b: a)`.
+- A command call as the type argument of a cast: `cast[typeof x](y)`.
 - The `->` and `=>` sugar behind a pragma, and a few other combinations of pragmas with expression syntax.
+- Very long single lines that repeat a type class keyword before an identifier (`ref a is ref a ...`) take quadratic
+  time.
 
 ## Use
 

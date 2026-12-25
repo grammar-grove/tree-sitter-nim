@@ -2,6 +2,7 @@
 #include "tree_sitter/parser.h"
 
 #include <assert.h>
+#include <string.h>
 
 enum TokenType {
     NEWLINE,
@@ -11,7 +12,12 @@ enum TokenType {
     MULTI_STRING_CONTENT,
     INTERPOLATION_START,
     MULTI_STRING_END,
+    SECTION_INDENT,
 };
+
+// The top bit of a level marks a section of definitions, whose lines `_samedent` separates. ~keep
+#define SECTION 0x8000
+#define INDENT_MASK 0x7FFF
 
 // The serialized state is two bytes per open indentation level. Input nested deeper than the buffer holds is a parse
 // error. ~keep
@@ -79,6 +85,19 @@ static void skip_block_comment(TSLexer *lexer, bool doc) {
     }
 }
 
+// Reads the word at the cursor, which is past the token end already marked. ~keep
+static bool at_branch_keyword(TSLexer *lexer) {
+    char word[5] = {0};
+    unsigned length = 0;
+    while (lexer->lookahead >= 'a' && lexer->lookahead <= 'z' && length < sizeof(word)) {
+        word[length++] = (char)lexer->lookahead;
+        skip(lexer);
+    }
+    bool ends = !(lexer->lookahead == '_' || (lexer->lookahead >= '0' && lexer->lookahead <= '9') ||
+                  (lexer->lookahead >= 'A' && lexer->lookahead <= 'Z') || lexer->lookahead >= 0x80);
+    return ends && length < sizeof(word) && (!strcmp(word, "elif") || !strcmp(word, "else") || !strcmp(word, "of"));
+}
+
 bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     Scanner *scanner = (Scanner *)payload;
 
@@ -105,6 +124,10 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
     }
 
     lexer->mark_end(lexer);
+
+    // A closing bracket ends the statement and the blocks of a routine written as an argument, as in
+    // `sort(proc(a, b: T): int = cmp(a, b))`. All symbols are valid only during error recovery.
+    bool recovering = valid_symbols[INDENT] && valid_symbols[DEDENT] && valid_symbols[MULTI_STRING_CONTENT];
 
     bool found_end_of_line = false;
     uint32_t indent_length = 0;
@@ -161,21 +184,46 @@ bool tree_sitter_nim_external_scanner_scan(void *payload, TSLexer *lexer, const 
     }
 
     if (!found_end_of_line) {
+        if (lexer->lookahead != ')' || recovering) {
+            return false;
+        }
+        if (valid_symbols[NEWLINE]) {
+            lexer->result_symbol = NEWLINE;
+            return true;
+        }
+        if (valid_symbols[DEDENT] && scanner->indents.size > 1) {
+            (void)array_pop(&scanner->indents);
+            lexer->result_symbol = DEDENT;
+            return true;
+        }
         return false;
     }
 
-    uint16_t current_indent_length = *array_back(&scanner->indents);
+    uint16_t current_indent_length = *array_back(&scanner->indents) & INDENT_MASK;
+    bool in_section = *array_back(&scanner->indents) & SECTION;
 
-    if (valid_symbols[INDENT] && indent_length > current_indent_length) {
-        if (scanner->indents.size > MAX_INDENTS || indent_length > UINT16_MAX) {
+    // A deeper line that starts with `.name` continues the call chain of the line above.
+    if (lexer->lookahead == '.' && indent_length > current_indent_length) {
+        skip(lexer);
+        int32_t c = lexer->lookahead;
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
             return false;
         }
-        array_push(&scanner->indents, (uint16_t)indent_length);
-        lexer->result_symbol = INDENT;
+    }
+
+    if ((valid_symbols[INDENT] || valid_symbols[SECTION_INDENT]) && indent_length > current_indent_length) {
+        if (scanner->indents.size > MAX_INDENTS || indent_length > INDENT_MASK) {
+            return false;
+        }
+        bool section = valid_symbols[SECTION_INDENT];
+        array_push(&scanner->indents, (uint16_t)(indent_length | (section ? SECTION : 0)));
+        lexer->result_symbol = section ? SECTION_INDENT : INDENT;
         return true;
     }
 
-    if (valid_symbols[SAMEDENT] && indent_length == current_indent_length) {
+    // A branch keyword at the same indentation continues the statement above, it does not start the next line of a
+    // section. ~keep
+    if (valid_symbols[SAMEDENT] && in_section && indent_length == current_indent_length && !at_branch_keyword(lexer)) {
         lexer->result_symbol = SAMEDENT;
         return true;
     }
