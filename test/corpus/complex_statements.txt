@@ -1602,3 +1602,182 @@ for (k, v) in pairs(t): e
           (primary
             (symbol
               (ident))))))))
+
+==================
+case, try and block as call arguments
+==================
+
+r.add(case k
+  of a: "x"
+  else: "y")
+foo(a, block:
+  b)
+g(try:
+    f()
+  except ValueError:
+    0
+  finally:
+    h())
+echo(try: f() except: 0)
+result.add case k
+  of 1: 2
+  else: 3
+
+---
+
+(module
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident))
+        (primarySuffix
+          (qualifiedSuffix
+            (symbol
+              (ident))))
+        (primarySuffix
+          (functionCall
+            (symbolEqExprList
+              (caseStmt
+                (keyw)
+                (expr
+                  (primary
+                    (symbol
+                      (ident))))
+                (ofBranch
+                  (keyw)
+                  (exprList
+                    (expr
+                      (primary
+                        (symbol
+                          (ident)))))
+                  (block
+                    (exprStmt
+                      (primary
+                        (literal
+                          (str_lit))))))
+                (elseStmt
+                  (keyw)
+                  (block
+                    (exprStmt
+                      (primary
+                        (literal
+                          (str_lit)))))))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident))
+        (primarySuffix
+          (functionCall
+            (symbolEqExprList
+              (symbolEqExpr
+                (expr
+                  (primary
+                    (symbol
+                      (ident)))))
+              (blockStmt
+                (keyw)
+                (block
+                  (stmt
+                    (exprStmt
+                      (primary
+                        (symbol
+                          (ident)))))))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident))
+        (primarySuffix
+          (functionCall
+            (symbolEqExprList
+              (tryStmt
+                (keyw)
+                (block
+                  (stmt
+                    (exprStmt
+                      (primary
+                        (symbol
+                          (ident))
+                        (primarySuffix
+                          (functionCall)))))))
+              (tryExceptStmt
+                (keyw)
+                (exprList
+                  (expr
+                    (primary
+                      (symbol
+                        (ident)))))
+                (block
+                  (stmt
+                    (exprStmt
+                      (primary
+                        (literal
+                          (int_lit)))))))
+              (tryFinallyStmt
+                (keyw)
+                (block
+                  (stmt
+                    (exprStmt
+                      (primary
+                        (symbol
+                          (ident))
+                        (primarySuffix
+                          (functionCall)))))))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident))
+        (primarySuffix
+          (functionCall
+            (symbolEqExprList
+              (inlineTryStmt
+                (keyw)
+                (exprStmt
+                  (primary
+                    (symbol
+                      (ident))
+                    (primarySuffix
+                      (functionCall))))
+                (tryExceptStmt
+                  (keyw)
+                  (exprStmt
+                    (primary
+                      (literal
+                        (int_lit))))))))))))
+  (stmt
+    (exprStmt
+      (primary
+        (symbol
+          (ident))
+        (primarySuffix
+          (qualifiedSuffix
+            (symbol
+              (ident)))))
+      (caseStmt
+        (keyw)
+        (expr
+          (primary
+            (symbol
+              (ident))))
+        (ofBranch
+          (keyw)
+          (exprList
+            (expr
+              (primary
+                (literal
+                  (int_lit)))))
+          (block
+            (exprStmt
+              (primary
+                (literal
+                  (int_lit))))))
+        (elseStmt
+          (keyw)
+          (block
+            (exprStmt
+              (primary
+                (literal
+                  (int_lit))))))))))

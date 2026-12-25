@@ -224,6 +224,7 @@ module.exports = grammar({
         $.declaration,
         $.complexPostExprBlocks,
         alias($._caseAssignment, $.exprStmt),
+        alias($._caseCommand, $.exprStmt),
       ),
 
     // ========================================================================
@@ -519,6 +520,8 @@ module.exports = grammar({
     // Not a simple statement: it takes no newline, so that `of` may follow a branch that ends in a block.
     _caseAssignment: ($) => seq($._simpleExpr, "=", $.caseStmt),
 
+    _caseCommand: ($) => seq($._simpleExpr, $.caseStmt),
+
     // ========================================================================
     // routine
 
@@ -722,7 +725,16 @@ module.exports = grammar({
 
     symbolEqExpr: ($) => choice(prec(1, seq($.symbol, "=", $.expr)), $.expr),
 
-    symbolEqExprList: ($) => sep_repeat1($.symbolEqExpr, $._comma),
+    symbolEqExprList: ($) => sep_repeat1(choice($.symbolEqExpr, $._blockArgument), $._comma),
+
+    // A statement written as an argument of a call. Its last block ends before the `,` or `)` that follows.
+    _blockArgument: ($) =>
+      choice(
+        $.caseStmt,
+        $.blockStmt,
+        seq($.tryStmt, repeat($.tryExceptStmt), optional($.tryFinallyStmt)),
+        $.inlineTryStmt,
+      ),
 
     exprColonExpr: ($) => prec.dynamic(DYNAMIC_PREC.exprColonExpr, seq($.expr, optional(seq(":", $.expr)))),
 

@@ -3116,7 +3116,31 @@
       "required": true,
       "types": [
         {
+          "type": "blockStmt",
+          "named": true
+        },
+        {
+          "type": "caseStmt",
+          "named": true
+        },
+        {
+          "type": "inlineTryStmt",
+          "named": true
+        },
+        {
           "type": "symbolEqExpr",
+          "named": true
+        },
+        {
+          "type": "tryExceptStmt",
+          "named": true
+        },
+        {
+          "type": "tryFinallyStmt",
+          "named": true
+        },
+        {
+          "type": "tryStmt",
           "named": true
         }
       ]

@@ -513,6 +513,15 @@
           },
           "named": true,
           "value": "exprStmt"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_caseCommand"
+          },
+          "named": true,
+          "value": "exprStmt"
         }
       ]
     },
@@ -4410,6 +4419,19 @@
         }
       ]
     },
+    "_caseCommand": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_simpleExpr"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "caseStmt"
+        }
+      ]
+    },
     "routine": {
       "type": "PREC_RIGHT",
       "value": 0,
@@ -6044,8 +6066,17 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "SYMBOL",
-          "name": "symbolEqExpr"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "symbolEqExpr"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_blockArgument"
+            }
+          ]
         },
         {
           "type": "REPEAT",
@@ -6057,8 +6088,17 @@
                 "name": "_comma"
               },
               {
-                "type": "SYMBOL",
-                "name": "symbolEqExpr"
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "symbolEqExpr"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_blockArgument"
+                  }
+                ]
               }
             ]
           }
@@ -6074,6 +6114,51 @@
               "type": "BLANK"
             }
           ]
+        }
+      ]
+    },
+    "_blockArgument": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "caseStmt"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "blockStmt"
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "tryStmt"
+            },
+            {
+              "type": "REPEAT",
+              "content": {
+                "type": "SYMBOL",
+                "name": "tryExceptStmt"
+              }
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "tryFinallyStmt"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "SYMBOL",
+          "name": "inlineTryStmt"
         }
       ]
     },

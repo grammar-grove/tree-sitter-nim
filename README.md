@@ -13,13 +13,13 @@ commit.
 
 ## Known limitations
 
-This grammar covers common Nim, not all of it: of the 501 modules in the Nim compiler and standard library, 25 (at the
-time of 0.2.0) still have at least one parse error. Nim's command syntax and expression-oriented blocks are wider than
+This grammar covers common Nim, not all of it: of the 501 modules in the Nim compiler and standard library, 24 (at the
+time of 0.3.0) still have at least one parse error. Nim's command syntax and expression-oriented blocks are wider than
 the expression rules, which were not built for statements nested in expressions. Known causes:
 
-- `case` is a value only after the `=` of an assignment or declaration, or in parentheses. As a call argument it is an
-  error.
-- `try` and `block` used as values parse as a call with a block argument, not as statements, and fail as call arguments.
+- `case`, `try` and `block` written as a call argument must be the last argument: one followed by `,` is an error, and so
+  is a `case` written on one line.
+- `try` and `block` used as values after `=` parse as a call with a block argument, not as statements.
 - `if` and `when` used as values allow one expression in each branch, not an indented list of statements.
 - A command whose first argument is parenthesized and followed by more: `f (a), b`.
 - A command call as the type argument of a cast: `cast[typeof x](y)`.
