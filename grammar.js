@@ -109,8 +109,8 @@ module.exports = grammar({
     [$.enumDecl, $._typeClass],
     [$.genericParam, $._typeClass],
     [$.primaryTypeDesc, $._typeClass],
-    [$.primaryTypeDesc, $._primaryKeyw],
     [$._typeClass, $._primaryKeyw],
+    [$._typeKind, $._primaryKeyw],
   ],
 
   extras: ($) => [$.comment, $.docComment, $.multilineComment, $.multilineDocComment, /[\s\f\uFEFF\u2060\u200B]|\r?\n/],
@@ -677,15 +677,13 @@ module.exports = grammar({
           // `(int, string)`
           seq(repeat($._typePrefix), $.tupleTypeDesc),
           seq(repeat($._typePrefix), $.routineExprTypeDesc),
-          // `static[T]`, `ptr[T]`
+          // `T: type` on its own. It loses to the prefix, or `type(x)` would end after `type`.
+          prec.right(seq(repeat($._typePrefix), alias($._typeKind, $.keyw))),
+          // `static[T]`, `type[T]`, `ptr[T]`
           seq(
             repeat($._typePrefix),
-            alias(choice("static", "ref", "ptr"), $.keyw),
+            alias(choice("static", "type", "ref", "ptr"), $.keyw),
             alias($._indexSuffix, $.primarySuffix),
-          ),
-          // `type[T]`, and `T: type` on its own
-          prec.right(
-            seq(repeat($._typePrefix), alias("type", $.keyw), optional(alias($._indexSuffix, $.primarySuffix))),
           ),
         ),
       ),
@@ -697,6 +695,8 @@ module.exports = grammar({
 
     // A keyword that names a whole kind of type, as in `T is ref` and `int | ptr`.
     _typeClass: ($) => alias(prec.dynamic(DYNAMIC_PREC.typeClass, choice("ref", "ptr", "distinct", "enum")), $.keyw),
+
+    _typeKind: (_) => prec.right(prec.dynamic(DYNAMIC_PREC.typeClass, "type")),
 
     _nonIndexSuffix: ($) =>
       choice(

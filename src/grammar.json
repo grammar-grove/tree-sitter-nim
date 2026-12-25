@@ -5674,6 +5674,31 @@
             ]
           },
           {
+            "type": "PREC_RIGHT",
+            "value": 0,
+            "content": {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "REPEAT",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_typePrefix"
+                  }
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_typeKind"
+                  },
+                  "named": true,
+                  "value": "keyw"
+                }
+              ]
+            }
+          },
+          {
             "type": "SEQ",
             "members": [
               {
@@ -5691,6 +5716,10 @@
                     {
                       "type": "STRING",
                       "value": "static"
+                    },
+                    {
+                      "type": "STRING",
+                      "value": "type"
                     },
                     {
                       "type": "STRING",
@@ -5715,48 +5744,6 @@
                 "value": "primarySuffix"
               }
             ]
-          },
-          {
-            "type": "PREC_RIGHT",
-            "value": 0,
-            "content": {
-              "type": "SEQ",
-              "members": [
-                {
-                  "type": "REPEAT",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_typePrefix"
-                  }
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "STRING",
-                    "value": "type"
-                  },
-                  "named": true,
-                  "value": "keyw"
-                },
-                {
-                  "type": "CHOICE",
-                  "members": [
-                    {
-                      "type": "ALIAS",
-                      "content": {
-                        "type": "SYMBOL",
-                        "name": "_indexSuffix"
-                      },
-                      "named": true,
-                      "value": "primarySuffix"
-                    },
-                    {
-                      "type": "BLANK"
-                    }
-                  ]
-                }
-              ]
-            }
           }
         ]
       }
@@ -5825,6 +5812,18 @@
       },
       "named": true,
       "value": "keyw"
+    },
+    "_typeKind": {
+      "type": "PREC_RIGHT",
+      "value": 0,
+      "content": {
+        "type": "PREC_DYNAMIC",
+        "value": -3,
+        "content": {
+          "type": "STRING",
+          "value": "type"
+        }
+      }
     },
     "_nonIndexSuffix": {
       "type": "CHOICE",
@@ -9692,11 +9691,11 @@
       "_typeClass"
     ],
     [
-      "primaryTypeDesc",
+      "_typeClass",
       "_primaryKeyw"
     ],
     [
-      "_typeClass",
+      "_typeKind",
       "_primaryKeyw"
     ]
   ],

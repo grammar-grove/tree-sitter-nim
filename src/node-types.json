@@ -1600,6 +1600,11 @@
     }
   },
   {
+    "type": "keyw",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "literal",
     "named": true,
     "fields": {},
@@ -3769,10 +3774,6 @@
     "named": true
   },
   {
-    "type": "keyw",
-    "named": true
-  },
-  {
     "type": "nil",
     "named": false
   },
@@ -3782,6 +3783,10 @@
   },
   {
     "type": "true",
+    "named": false
+  },
+  {
+    "type": "type",
     "named": false
   },
   {

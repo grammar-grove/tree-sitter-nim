@@ -830,3 +830,58 @@ x = proc (): seq[int] = discard
             (block
               (discardStmt
                 (keyw)))))))))
+
+================================================================================
+type of an expression as a return type and a variable type
+================================================================================
+proc same(a: int): type(a) = a
+var copy: type a = a
+
+--------------------------------------------------------------------------------
+
+(module
+  (stmt
+    (routine
+      (keyw)
+      (symbol
+        (ident))
+      (paramList
+        (paramColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (symbol
+                (ident))))))
+      (paramListColon
+        (typeDesc
+          (primaryTypeDesc
+            (primaryPrefix
+              (keyw))
+            (tupleTypeDesc
+              (typeDesc
+                (primaryTypeDesc
+                  (symbol
+                    (ident))))))))
+      (block
+        (exprStmt
+          (primary
+            (symbol
+              (ident)))))))
+  (stmt
+    (declaration
+      (variable
+        (keyw)
+        (declColonEquals
+          (symbol
+            (ident))
+          (typeDesc
+            (primaryTypeDesc
+              (primaryPrefix
+                (keyw))
+              (symbol
+                (ident))))
+          (expr
+            (primary
+              (symbol
+                (ident)))))))))
